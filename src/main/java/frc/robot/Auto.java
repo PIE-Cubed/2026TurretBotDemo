@@ -770,7 +770,7 @@ public class Auto {
             if (sample.isPresent()) {
                 //System.out.println("Sample time: " + sample.get().getTimestamp());
 
-                drive.followSample(sample.get());
+                //drive.followSample(sample.get());
                 // int inTolerance = drive.followSample(sample.get());
 
                 // Tolerances are most likely unnecessary here.

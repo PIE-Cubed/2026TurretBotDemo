@@ -79,7 +79,6 @@ public class Robot extends TimedRobot {
     private Shooter shooter;
     private Hopper hopper;
     private Grabber grabber;
-    private Odometry odometry;
     private Auto auto;
     private DriveAssist driveAssist;
     private LED led;
@@ -120,20 +119,7 @@ public class Robot extends TimedRobot {
         shooter = new Shooter();
         hopper = new Hopper();
         grabber = new Grabber();
-        odometry = new Odometry(drive);
         auto = new Auto(drive, shooter, hopper, grabber);
-        driveAssist = new DriveAssist(
-            new RobotOutline(
-                new Translation2d[] {
-                    new Translation2d(Units.inchesToMeters(0), Units.inchesToMeters(0)),
-                    new Translation2d(Units.inchesToMeters(0), Units.inchesToMeters(0)),
-                    new Translation2d(Units.inchesToMeters(0), Units.inchesToMeters(0)),
-                    new Translation2d(Units.inchesToMeters(0), Units.inchesToMeters(0))
-                }
-            ), 
-            new FieldBounds("rebuilt_2026_FieldBounds.json"), 
-            Drive::getPose, 
-            new double[] {SwerveModule.MAX_DRIVE_VEL_MPS, Math.toRadians(SwerveModule.MAX_ROTATE_VEL_DPS)});
         led = new LED();
 
         shooter.initLeftHood();
@@ -191,34 +177,8 @@ public class Robot extends TimedRobot {
         // SmartDashboard.putNumber("Voltage", pdh.getVoltage());
 
         // Odometry and Pose
-        odometry.updateVisionEstimators();
+       
 
-        drive.updatePoseEstimator();
-
-        if (odometry.getCamera1Pose() != null) {
-            drive.addVisionMeasurement(odometry.getCamera1Pose(), Odometry.CAMERA1_STD_DEVS);
-            Logger.logStruct("BRSwerveCameraPose", odometry.getCamera1Pose().estimatedPose);
-        }
-
-        if (odometry.getCamera2Pose() != null) {
-            drive.addVisionMeasurement(odometry.getCamera2Pose(), Odometry.CAMERA2_STD_DEVS);
-            Logger.logStruct("BLSwerveCameraPose", odometry.getCamera2Pose().estimatedPose);
-        }
-
-        if (odometry.getCamera3Pose() != null) {
-            drive.addVisionMeasurement(odometry.getCamera3Pose(), Odometry.CAMERA3_STD_DEVS);
-            Logger.logStruct("FRBarCameraPose", odometry.getCamera3Pose().estimatedPose);
-        }
-
-        if (odometry.getCamera4Pose() != null) {
-            drive.addVisionMeasurement(odometry.getCamera4Pose(), Odometry.CAMERA4_STD_DEVS);
-            Logger.logStruct("FLBarCameraPose", odometry.getCamera4Pose().estimatedPose);
-        }
-
-        Logger.logStruct("currentPose2d", Drive.getPose());
-
-        field2d.setRobotPose(Drive.getPose());
-        SmartDashboard.putData("Field", field2d);
 
         // // Match Time and Hub State
         double matchTime = DriverStation.getMatchTime();
@@ -322,7 +282,6 @@ public class Robot extends TimedRobot {
         // testShooterControl();
         shooterControl();
         grabberControl();
-        elasticControl();
     }
 
     /** This function is called once when the robot is disabled. */
@@ -411,21 +370,13 @@ public class Robot extends TimedRobot {
     public void simulationPeriodic() {}
 
     private void wheelControl() {
-        boolean resetGyro = controls.getResetGyro();
-        boolean fieldDrive = controls.getFieldDrive();
         boolean lockWheels = controls.getWheelLock();
-        boolean driveAssistEnabled = controls.getDriveAssist();
 
         double forwardPowerFwdPos = controls.getForwardPowerFwdPositive();
         double strafePowerLeftPos = controls.getStrafePowerLeftPositive();
         double rotatePowerCcwPos = controls.getRotatePowerCcwPositive();
         double rightStickY = controls.getRightY();
 
-        currentAdjustedHubDistance = drive.getAdjustedHubDistanceMeters(forwardPowerFwdPos, strafePowerLeftPos, fieldDrive);
-
-        if (resetGyro) {
-            drive.resetGyro();
-        }
 
         if (lockWheels) {
             currentWheelState = WheelState.LOCK_WHEELS;
@@ -438,9 +389,6 @@ public class Robot extends TimedRobot {
         } else if (currentWheelState == WheelState.TELEOP) {
             Transform2d adjustedInput = new Transform2d(forwardPowerFwdPos, strafePowerLeftPos, new Rotation2d(rotatePowerCcwPos));
 
-            if (driveAssistEnabled) {
-                adjustedInput = driveAssist.adjustInput(adjustedInput, fieldDrive);
-            }
 
             forwardPowerFwdPos = adjustedInput.getX();
             strafePowerLeftPos = adjustedInput.getY();
@@ -450,7 +398,6 @@ public class Robot extends TimedRobot {
                 forwardPowerFwdPos,
                 strafePowerLeftPos,
                 rotatePowerCcwPos,
-                fieldDrive,
                 drive.getCenterOfRotation(rotatePowerCcwPos, rightStickY)
             );
         }
@@ -459,34 +406,8 @@ public class Robot extends TimedRobot {
     public void shooterControl() {
         boolean shootButton = controls.getShootButton();
         boolean reverseIndexer = controls.getReverseIndexer();
-        
-        boolean shootReady = true;
-        PositionState currentPositionState = Drive.getPositionState();
 
-        if (currentPositionState == PositionState.TRENCH) {
-            shootReady = false;
-        }
-
-        // System.out.println("current distance to hub: " + drive.getHubDistance());
-
-        // if (controls.getLeftAdjustReleased()) {
-        //     shooter.nudgeTurret(360, 0);
-        // }
-        
-        // if (controls.getRightAdjustReleased()) {
-        //     shooter.nudgeTurret(0, 360);
-        // }
-
-        boolean revWheels = controls.getManualTurretRevButton() || controls.getShootButton();
-
-        shooter.autoAdjust(
-            shootReady, 
-            revWheels, 
-            Drive.getFieldVelocity(), 
-            Drive.getFieldAcceleration(), 
-            controls.getFieldDrive(), 
-            true
-        );
+        shooter.autoAdjust();
 
         // running this here on its own because it puts its value on smartDashboard for the manipulator to see
         shooter.atTargetRPM();
@@ -526,24 +447,6 @@ public class Robot extends TimedRobot {
             grabber.raiseGrabber();
         } else {
             grabber.stopGrabber();
-        }
-    }
-
-    public void elasticControl() {
-        PositionState currentPositionState = Drive.getPositionState();
-
-        if (currentPositionState == Drive.PositionState.AWAY) {
-            Elastic.selectTab("Defense");
-        } else {
-            if (AllianceUtil.isEndgame(DriverStation.getMatchTime())) {
-                Elastic.selectTab("Endgame");
-            } else {
-                if (AllianceUtil.isRedAlliance()) {
-                    Elastic.selectTab("Teleop (Red)");
-                } else {
-                    Elastic.selectTab("Teleop (Blue)");
-                }
-            }
         }
     }
     

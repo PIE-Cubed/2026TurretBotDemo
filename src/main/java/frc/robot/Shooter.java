@@ -402,7 +402,7 @@ public class Shooter {
      * Auto adjust but meant for auto in use cases where SOTM is not necessary.
      */
     public void autoAdjust(boolean hoodUp) {
-        autoAdjust(hoodUp, true, Transform2d.kZero, Translation2d.kZero, true, false);
+        autoAdjust();
     }
 
     /**
@@ -415,123 +415,12 @@ public class Shooter {
      * All logic for whether to pass or not is handled within this function,
      * the parameter only tells the robot if it is allowed to pass or not.
      */
-    public void autoAdjust(boolean hoodSafe, boolean revUp, Transform2d currentFieldVelocityMPS, Translation2d currentFieldAccelMeters, boolean fieldDrive, boolean allowPass) {
-        // initialize targetPose, set value later
-        Pose2d targetPose = null;
-        // get which side of the field you are on for passing
-        double y = Drive.getPose().getY();
-        // get which part of the field you're on
-        PositionState currPositionState = Drive.getPositionState();
-
-        Transform2d acceleratedFieldVelocity = currentFieldVelocityMPS;// .plus(
-        //     new Transform2d(currentFieldAccelMeters, Rotation2d.kZero)
-        // );
-
-        // TODO figure out how to get the adjusted hub distance better
-        double leftDist = leftTurret.getAdjustedHubDistanceMeters(acceleratedFieldVelocity, 1);
-        double rightDist = rightTurret.getAdjustedHubDistanceMeters(acceleratedFieldVelocity, 1);
-
-        // if passing is enabled, do passing logic
-        if (allowPass) {
-            if (currPositionState == PositionState.AWAY) {
-                // robot is in opposite alliance zone, do long pass
-                leftDist = -2;
-                rightDist = -2;
-                if (y > 4.04) {
-                    // aim at left side
-                    if (AllianceUtil.isRedAlliance()) {
-                        targetPose = new Pose2d(11.8, 7.3, Rotation2d.kZero);
-                    } else {
-                        targetPose = new Pose2d(4.8, 7.3, Rotation2d.kZero);
-                    }
-                } else {
-                    // aim at right side
-                    if (AllianceUtil.isRedAlliance()) {
-                        targetPose = new Pose2d(11.8, 0.75, Rotation2d.kZero);
-                    } else {
-                        targetPose = new Pose2d(4.8, 0.75, Rotation2d.kZero);
-                    }
-                }
-            } else if (currPositionState == PositionState.MID) {
-                // robot is in neutral zone, do short pass
-                leftDist = -1;
-                rightDist = -1;
-                if (y > 4.04) {
-                    // aim at left side
-                    if (AllianceUtil.isRedAlliance()) {
-                        targetPose = new Pose2d(16.0, 6.2, Rotation2d.kZero);
-                    } else {
-                        targetPose = new Pose2d(1.0, 6.2, Rotation2d.kZero);
-                    }
-                } else {
-                    // aim at right side
-                    if (AllianceUtil.isRedAlliance()) {
-                        targetPose = new Pose2d(16.0, 1.9, Rotation2d.kZero);
-                    } else {
-                        targetPose = new Pose2d(1.0, 1.9, Rotation2d.kZero);
-                    }
-                }
-            } else {
-                // in home zone, aim at hub
-                targetPose = 
-                    ((AllianceUtil.isRedAlliance()) ? FieldConstants.hubRedAlliance : FieldConstants.hubBlueAlliance);
-            }
-        } else {
-            // passing is disabled, aim at hub
-            targetPose = 
-                ((AllianceUtil.isRedAlliance()) ? FieldConstants.hubRedAlliance : FieldConstants.hubBlueAlliance);
-        }
-        
-        // get result of distance map for left shooter
-        Matrix<N4, N1> mapResult = distMapMeters.get(leftDist);
-        
-        // extract RPM and angle from vector
-        double targetLeftRPM = mapResult.get(0, 0);
-        double targetLeftHoodAngle = mapResult.get(1, 0);
-        // get air time for left shooter
-        double ballAirTimeLeft = getFlightTime(leftDist);
-
-        // get result of distance map for right shooter
-        mapResult = distMapMeters.get(rightDist);
-        
-        // extract RPM and angle from vector
-        double targetRightRPM = mapResult.get(2, 0);
-        double targetRightHoodAngle = mapResult.get(3, 0);
-        // get air time for right shooter
-        double ballAirTimeRight = getFlightTime(rightDist);
-
-        // move turrets
-        leftTurret.pointAtWithVelocity(targetPose, ballAirTimeLeft, acceleratedFieldVelocity);
-        rightTurret.pointAtWithVelocity(targetPose, ballAirTimeRight, acceleratedFieldVelocity);
-
-        // set RPM
-        if (revUp) {
-            setTargetRPMsInbuilt(targetLeftRPM, targetRightRPM);
-            // setTargetRPMs(targetRightRPM, targetLeftRPM);
-        }
-        else {
-            // use rest RPM to save power unless revUp is true
-            setTargetRPMsInbuilt(REST_RPM, REST_RPM);
-            // setTargetRPMs(REST_RPM, REST_RPM);
-        }
-
-        // only keep the hood raised if safe to raise the hood and the manipulator is holding revUp
-        if (hoodSafe && revUp) {
-            setHoodAngle(targetLeftHoodAngle, targetRightHoodAngle);
-        } 
-        else {
-            // stow hood
-            setHoodAngle(HOOD_STOW_ANGLE_DEG, HOOD_STOW_ANGLE_DEG);
-        }
-
-        leftHoodZeroed = false;
-        rightHoodZeroed = false;
-
+    public void autoAdjust() {
         // demo code
-        // leftTurret.setTargetFullRotation(0);
-        // rightTurret.setTargetFullRotation(0);
-        // setTargetRPMsInbuilt(2250, 2250);
-        // setHoodAngle(15, 15);
+        leftTurret.setTargetFullRotation(0);
+        rightTurret.setTargetFullRotation(0);
+        setTargetRPMsInbuilt(2250, 2250);
+        setHoodAngle(15, 15);
     }
 
     /**

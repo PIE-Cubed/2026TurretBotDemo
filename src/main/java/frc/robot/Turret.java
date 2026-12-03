@@ -179,7 +179,7 @@ public class Turret {
      */
     public int pointAt(Pose2d targetPose) {
         // get current turret pose
-        Pose2d currTurretPose = Drive.getPose().plus(turretPosOffset);
+        Pose2d currTurretPose = Pose2d.kZero;
 
         // get distance to target pose
         double dX = targetPose.getX() - currTurretPose.getX();
@@ -196,7 +196,7 @@ public class Turret {
      */
     public int setTargetFieldRotation(double targetRotation) {
         // get current rotation on field
-        Rotation2d currentRobotAngle = Drive.getPose().getRotation();
+        Rotation2d currentRobotAngle = Rotation2d.kZero;
 
         // kalman filter
         filter.predict(VecBuilder.fill(0.0), 0.20); // No control input
@@ -299,7 +299,7 @@ public class Turret {
      */
     public Transform2d getCurrentVelocity(double fwdPower, double leftPower, double ccwPower) {
         // get robot heading for field transform
-        Rotation2d heading = Drive.getPose().getRotation();
+        Rotation2d heading = Rotation2d.kZero;
 
         // create transform2d representing current robot-relative chassis velocity
         Transform2d vel = new Transform2d(
@@ -359,7 +359,7 @@ public class Turret {
         Translation2d currentVelocity = getCurrentVelocity(xPower, yPower, rotPower).getTranslation();
 
         // get current pose
-        Pose2d currPose = Drive.getPose().plus(turretPosOffset);
+        Pose2d currPose = Pose2d.kZero;
 
         // return distance to adjusted target
         return currPose.getTranslation().getDistance(targetTranslation2d.minus(currentVelocity.times(airTime)));
